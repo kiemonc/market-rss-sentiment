@@ -8,6 +8,8 @@ export interface Candle {
   h: number;
   l: number;
   c: number;
+  /** Traded volume in the quote asset (USDT), if known. */
+  v?: number;
 }
 
 /**
@@ -85,8 +87,9 @@ export class PriceService {
         });
         const response = await fetch(`${KLINES_URL}?${params}`);
         if (!response.ok) return null;
-        const rows = (await response.json()) as [number, string, string, string, string][];
-        candles.push(...rows.map(([x, o, h, l, c]) => ({ x, o: +o, h: +h, l: +l, c: +c })));
+        // Binance kline: [openTime, open, high, low, close, volume, closeTime, quoteVolume, ...]
+        const rows = (await response.json()) as [number, string, string, string, string, string, number, string][];
+        candles.push(...rows.map(([x, o, h, l, c, , , v]) => ({ x, o: +o, h: +h, l: +l, c: +c, v: +v })));
         if (rows.length < PAGE_SIZE) break;
         start = rows[rows.length - 1][0] + interval.ms;
       }
@@ -103,5 +106,5 @@ export function indexCandles(candles: Candle[]): Candle[] {
   const base = candles[0]?.o;
   if (!base) return candles;
   const pct = (v: number) => (v / base - 1) * 100;
-  return candles.map(({ x, o, h, l, c }) => ({ x, o: pct(o), h: pct(h), l: pct(l), c: pct(c) }));
+  return candles.map(({ x, o, h, l, c, v }) => ({ x, o: pct(o), h: pct(h), l: pct(l), c: pct(c), v }));
 }

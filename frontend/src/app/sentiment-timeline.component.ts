@@ -10,11 +10,14 @@ import {
   type ChartConfiguration,
   type ChartDataset,
   type ChartEvent,
+  type ChartType,
   Interaction,
   type InteractionItem,
   type InteractionModeFunction,
   type Plugin,
+  Tooltip,
   type TooltipItem,
+  type TooltipPositionerFunction,
   registerables,
 } from 'chart.js';
 import { getRelativePosition } from 'chart.js/helpers';
@@ -58,7 +61,18 @@ declare module 'chart.js' {
   interface InteractionModeMap {
     nearestPerDataset: InteractionModeFunction;
   }
+  interface TooltipPositionerMap {
+    pointer: TooltipPositionerFunction<ChartType>;
+  }
 }
+
+/**
+ * Anchors the tooltip at the pointer. Besides following the crosshair, this makes Chart.js rebuild
+ * the tooltip on every move: it only does so when the hovered elements or the tooltip position
+ * change, so with the default ('average') a candle's details wouldn't appear when moving straight
+ * up onto it, as the x-nearest elements stay the same.
+ */
+Tooltip.positioners.pointer = (elements, eventPosition) => (elements.length ? eventPosition : false);
 
 /**
  * Tooltip/hover mode for this chart's mix of series with different x positions (sentiment lines
@@ -69,6 +83,8 @@ declare module 'chart.js' {
 Interaction.modes.nearestPerDataset = (chart, e, _options, useFinalPosition) => {
   const pos = getRelativePosition(e, chart);
   const { left, right, top, bottom } = chart.chartArea;
+  // Remembered for the tooltip, which shows full details only for a candle actually under the pointer.
+  (chart as PointerAwareChart).$pointer = pos;
   if (pos.x < left || pos.x > right || pos.y < top || pos.y > bottom) return [];
 
   const items: InteractionItem[] = [];
@@ -119,6 +135,8 @@ const CANDLE_UP = '#1baf7a';
 const CANDLE_DOWN = '#e34948';
 /** Pointer distance (px) within which an article point counts as hovered/clicked. */
 const ARTICLE_HIT_RADIUS = 8;
+/** Slack (px) around a candle's body/wick within which it counts as hovered, so thin candles stay hittable. */
+const CANDLE_HIT_SLACK = 3;
 const ARTICLE_POINT_BORDER = '#ffffff';
 /** Articles older than this many half-lives before `from` contribute < 2^-5 ≈ 3% and aren't loaded. */
 const LOOKBACK_HALF_LIVES = 5;
@@ -145,6 +163,8 @@ interface ArticlePoint {
   impact: number;
   relevance: number;
 }
+
+type PointerAwareChart = Chart & { $pointer?: { x: number; y: number } };
 
 interface CandleWithRaw extends Candle {
   /** The original USD candle, kept for the tooltip when the plotted one is indexed to % change. */
@@ -379,7 +399,7 @@ export class SentimentTimelineComponent implements AfterViewInit, OnDestroy {
     this.loading = false;
   }
 
-  private tooltipLabel(item: TooltipItem<keyof import('chart.js').ChartTypeRegistry>): string {
+  private tooltipLabel(item: TooltipItem<keyof import('chart.js').ChartTypeRegistry>): string | string[] {
     const t = this.i18n.t.bind(this.i18n);
     const raw = item.raw as { y?: number; evidence?: number; raw?: Candle } & Partial<ArticlePoint>;
     if ((item.dataset as { kind?: DatasetKind }).kind === 'derivative') {
@@ -396,6 +416,7 @@ export class SentimentTimelineComponent implements AfterViewInit, OnDestroy {
       });
     }
     if (raw.raw) {
+      if (isHoveredCandle(item)) return this.candleDetails(item.dataset.label ?? '', raw.raw);
       const { o, h, l, c } = raw.raw;
       return `${item.dataset.label}: O ${formatUsd(o)}  H ${formatUsd(h)}  L ${formatUsd(l)}  C ${formatUsd(c)}`;
     }
@@ -404,6 +425,31 @@ export class SentimentTimelineComponent implements AfterViewInit, OnDestroy {
       value: formatSigned(raw.y ?? 0, 2),
       evidence: (raw.evidence ?? 0).toFixed(1),
     });
+  }
+
+  /** Multi-line tooltip block for the candle under the pointer — always in USD, even when plotted as %. */
+  private candleDetails(label: string, { x, o, h, l, c, v }: Candle): string[] {
+    const t = this.i18n.t.bind(this.i18n);
+    const locale = this.i18n.locale();
+    const interval = this.effectiveInterval;
+    const time = (ms: number) =>
+      new Date(ms).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const period = interval ? `${interval.label}, ${time(x)} – ${time(x + interval.ms)}` : time(x);
+    const change = c - o;
+    const lines = [
+      `${label} (${period})`,
+      `${t('timeline.tooltip.candle.open')}: ${formatUsd(o)}`,
+      `${t('timeline.tooltip.candle.high')}: ${formatUsd(h)}`,
+      `${t('timeline.tooltip.candle.low')}: ${formatUsd(l)}`,
+      `${t('timeline.tooltip.candle.close')}: ${formatUsd(c)}`,
+      `${t('timeline.tooltip.candle.change')}: ${change < 0 ? '-' : '+'}${formatUsd(Math.abs(change))} (${formatSigned((change / o) * 100, 2)}%)`,
+      `${t('timeline.tooltip.candle.range')}: ${formatUsd(h - l)} (${(((h - l) / l) * 100).toFixed(2)}%)`,
+    ];
+    if (v !== undefined && !isNaN(v)) {
+      const volume = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 });
+      lines.push(`${t('timeline.tooltip.candle.volume')}: ${volume.format(v)}`);
+    }
+    return lines;
   }
 
   private openArticle(event: ChartEvent, articles: ArticlePoint[]): void {
@@ -626,8 +672,11 @@ export class SentimentTimelineComponent implements AfterViewInit, OnDestroy {
             },
           },
           tooltip: {
-            // Hovered articles first: they're what the pointer is actually on.
-            itemSort: (a, b) => +isArticleDataset(b.dataset) - +isArticleDataset(a.dataset),
+            position: 'pointer',
+            caretPadding: 12,
+            // Hovered articles, then a hovered candle first: they're what the pointer is actually on.
+            itemSort: (a, b) =>
+              +isArticleDataset(b.dataset) - +isArticleDataset(a.dataset) || +isHoveredCandle(b) - +isHoveredCandle(a),
             callbacks: {
               title: (items) => (items[0] ? new Date(items[0].parsed.x as number).toLocaleString(locale) : ''),
               label: (item) => this.tooltipLabel(item),
@@ -708,6 +757,18 @@ function drawAxisLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y
 
 function formatCrosshairTime(ms: number, locale?: string): string {
   return new Date(ms).toLocaleString(locale, { day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+/** Whether the pointer is on this candle's body or wick (not just nearest to it in time). */
+function isHoveredCandle(item: TooltipItem<keyof import('chart.js').ChartTypeRegistry>): boolean {
+  const pos = (item.chart as PointerAwareChart).$pointer;
+  if (!pos || (item.dataset as { kind?: DatasetKind }).kind !== 'price') return false;
+  const { x, high, low, width } = item.element.getProps(['x', 'high', 'low', 'width']) as Record<string, number>;
+  return (
+    Math.abs(pos.x - x) <= Math.max(width / 2, CANDLE_HIT_SLACK) &&
+    pos.y >= high - CANDLE_HIT_SLACK &&
+    pos.y <= low + CANDLE_HIT_SLACK
+  );
 }
 
 function isArticleDataset(dataset: object): boolean {
