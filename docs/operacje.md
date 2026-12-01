@@ -133,3 +133,10 @@ Lokalizacji bazy Firestore nie da się zmienić, więc aplikacja przeszła na no
 5. Po weryfikacji: usunąć blok `legacy` z `firestore.tf` i bazę `(default)` przez gcloud.
 
 Skrypty w `src/scripts/` domyślnie celują w bazę `europe` (`FIRESTORE_DATABASE_ID`).
+
+Stan Terraforma też przeniesiono (2026-12-01): bucket `cloud-playground-mchmielecki-tfstate` (us-central1)
+→ `cloud-playground-mchmielecki-tfstate-eu` (europe-central2), przez `terraform init -migrate-state`.
+Lokalizacji bucketa nie da się zmienić, a nazwa usuniętego bucketa jest zablokowana przez okres soft-delete
+(7 dni), stąd sufiks `-eu` — w tym projekcie `backend.hcl` wskazuje na `<project_id>-tfstate-eu`, mimo że
+instrukcje wyżej podają wzorzec `<project_id>-tfstate`. Historia wersji stanu sprzed migracji przepadła
+razem ze starym bucketem.
