@@ -66,14 +66,7 @@ resource "google_firebaserules_ruleset" "firestore" {
   depends_on = [google_firestore_database.main]
 }
 
-# Rules releases are per database: `cloud.firestore` covers `(default)` (the legacy us-central1
-# copy, see firestore.tf), `cloud.firestore/<id>` a named database.
-resource "google_firebaserules_release" "firestore" {
-  name         = "cloud.firestore"
-  project      = var.project_id
-  ruleset_name = "projects/${var.project_id}/rulesets/${google_firebaserules_ruleset.firestore.name}"
-}
-
+# Rules releases are per database: `cloud.firestore/<id>` for a named database.
 resource "google_firebaserules_release" "firestore_main" {
   name         = "cloud.firestore/${google_firestore_database.main.name}"
   project      = var.project_id
@@ -138,7 +131,6 @@ resource "null_resource" "frontend_deploy" {
     local_file.frontend_environment,
     local_file.firebase_json,
     local_file.firebaserc,
-    google_firebaserules_release.firestore,
     google_firebaserules_release.firestore_main,
     google_firebase_hosting_site.frontend,
   ]

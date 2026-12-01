@@ -12,7 +12,7 @@ Wszystko poniżej jest w `terraform/*.tf` i wdrożone w projekcie GCP `cloud-pla
 | Cloud Function (consumer) | `consumer.tf` | `market-rss-sentiment-consumer`, Node.js 24, trigger Eventarc/Pub/Sub, entry point `consumeArticle` |
 | Cloud Function (sentiment consumer) | `sentiment-consumer.tf` | `market-rss-sentiment-sentiment-consumer`, Node.js 24, trigger Eventarc/Pub/Sub (osobna subskrypcja tego samego topicu), entry point `analyzeArticleSentiment` — woła Vertex AI |
 | Pub/Sub topic | `pubsub.tf` | `market-articles` |
-| Firestore database | `firestore.tf` | `(default)`, native mode, `us-central1`, `deletion_policy = ABANDON` |
+| Firestore database | `firestore.tf` | nazwana `europe` (`google_firestore_database.main`), native mode, `europe-central2`, `deletion_policy = ABANDON` |
 | Cloud Scheduler job | `scheduler.tf` | `market-rss-sentiment-scrape`, cron `*/30 * * * *` (UTC), POST `{function_url}/scrape` z OIDC |
 | GCS bucket (źródło) | `storage.tf` | `{project_id}-{function_name}-src-{losowy hex}` (nazwa obcinana do 63 znaków — limit GCS) |
 | Service accounts | `iam.tf` | patrz tabela IAM niżej |
@@ -51,7 +51,7 @@ różni je tylko `entry_point`. Zmiana w `src/` wymusza nowy hash zipa → nowy
 | `min_instance_count` / `max_instance_count` | `0` / `1` | scraper |
 | `schedule` / `schedule_time_zone` | `*/30 * * * *` / `Etc/UTC` | Cloud Scheduler |
 | `allow_unauthenticated` | `false` | scraper — publiczny dostęp HTTP |
-| `firestore_location` | `europe-central2` | Firestore (baza nazwana `firestore_database_id` = `europe`; stara `(default)` w `us-central1` zostaje jako backup, patrz `google_firestore_database.legacy`) |
+| `firestore_location` | `europe-central2` | Firestore (baza nazwana `firestore_database_id` = `europe`; dawna `(default)` w `us-central1` usunięta 2026-12-01) |
 | `firestore_collection` | `articles` | konsument (`FIRESTORE_COLLECTION` env) |
 | `consumer_function_name` | `market-rss-sentiment-consumer` | konsument |
 | `consumer_available_memory` / `consumer_available_cpu` | `256Mi` / `1` | konsument |
@@ -77,7 +77,7 @@ najbliższym `terraform apply` (funkcja jeszcze nie wdrożona).
 function_url              = https://us-central1-cloud-playground-mchmielecki.cloudfunctions.net/market-rss-sentiment
 consumer_function_name    = market-rss-sentiment-consumer
 pubsub_topic               = market-articles
-firestore_database         = (default)
+firestore_database         = europe
 scheduler_job              = market-rss-sentiment-scrape
 function_service_account   = market-rss-sentiment-runtime@cloud-playground-mchmielecki.iam.gserviceaccount.com
 scheduler_service_account  = market-rss-sentiment-scheduler@cloud-playground-mchmielecki.iam.gserviceaccount.com

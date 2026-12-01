@@ -1,6 +1,7 @@
 # The database the app actually uses. A Firestore database's location is immutable, so moving
 # the project to Europe (2026-11-30) meant creating a new *named* database here and importing the
 # old data into it (docs/operacje.md § Migracja regionu), rather than relocating `(default)`.
+# The old us-central1 `(default)` was deleted on 2026-12-01.
 resource "google_firestore_database" "main" {
   project     = var.project_id
   name        = var.firestore_database_id
@@ -11,26 +12,6 @@ resource "google_firestore_database" "main" {
   deletion_policy  = "ABANDON" # don't delete article data on `terraform destroy`
 
   depends_on = [google_project_service.apis]
-}
-
-# Pre-migration `(default)` database in us-central1, kept read-only as a backup — nothing writes
-# to it any more. Remove this block (ABANDON keeps the data) and delete it with
-# `gcloud firestore databases delete --database='(default)'` once the Europe copy is trusted.
-resource "google_firestore_database" "legacy" {
-  project     = var.project_id
-  name        = "(default)"
-  location_id = "us-central1"
-  type        = "FIRESTORE_NATIVE"
-
-  concurrency_mode = "PESSIMISTIC"
-  deletion_policy  = "ABANDON"
-
-  depends_on = [google_project_service.apis]
-}
-
-moved {
-  from = google_firestore_database.default
-  to   = google_firestore_database.legacy
 }
 
 # The frontend's source filter combines a `source` equality filter with an `orderBy` on a

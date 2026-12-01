@@ -42,7 +42,7 @@ gcloud functions logs read market-rss-sentiment-consumer \
 
 # sprawdzenie że dokument realnie wylądował w Firestore:
 curl -s -H "Authorization: Bearer $(gcloud auth print-access-token)" \
-  "https://firestore.googleapis.com/v1/projects/cloud-playground-mchmielecki/databases/(default)/documents/articles/test-001"
+  "https://firestore.googleapis.com/v1/projects/cloud-playground-mchmielecki/databases/europe/documents/articles/test-001"
 ```
 
 Ten dokładny test (zapis, idempotencja przy powtórnej publikacji tej samej wiadomości,
@@ -121,8 +121,8 @@ z odrzuceniem współbieżnego `/scrape` kodem 429). Pliki testowe leżą obok k
 ## Migracja regionu (us-central1 → europe-central2, 2026-11-30)
 
 Lokalizacji bazy Firestore nie da się zmienić, więc aplikacja przeszła na nową **nazwaną** bazę
-`europe` (`var.firestore_database_id`), a stara `(default)` w `us-central1` została jako backup
-(`google_firestore_database.legacy`, nic do niej już nie pisze). Kolejność kroków:
+`europe` (`var.firestore_database_id`), a stara `(default)` w `us-central1` została na chwilę jako backup
+(usunięta 2026-12-01 po weryfikacji, razem z releasem reguł `cloud.firestore`). Kolejność kroków:
 
 1. `terraform apply -target=google_firestore_database.main -target=google_firestore_index.articles_source_sort`
 2. Pauza starego schedulera (`gcloud scheduler jobs pause ... --location=us-central1`), żeby zamrozić zapisy.
@@ -140,3 +140,13 @@ Lokalizacji bucketa nie da się zmienić, a nazwa usuniętego bucketa jest zablo
 (7 dni), stąd sufiks `-eu` — w tym projekcie `backend.hcl` wskazuje na `<project_id>-tfstate-eu`, mimo że
 instrukcje wyżej podają wzorzec `<project_id>-tfstate`. Historia wersji stanu sprzed migracji przepadła
 razem ze starym bucketem.
+
+Logi (2026-12-01): sink `_Default` kieruje teraz do bucketa logów `default-eu` (europe-central2, retencja
+30 dni) zamiast do globalnego `_Default` — ustawione ręcznie przez gcloud, poza Terraformem
+(`gcloud logging buckets create default-eu --location=europe-central2 --retention-days=30` +
+`gcloud logging sinks update _Default logging.googleapis.com/projects/<project_id>/locations/europe-central2/buckets/default-eu`).
+Zmiana sinka zaczęła działać po ~4 min. `gcloud logging read` i `gcloud functions logs read` widzą
+oba buckety bez dodatkowych flag. Bucket `_Required` (audit logi) zostaje `global` — GCP nie pozwala
+go przekierować. Usunięto też pusty Artifact Registry `gcf-artifacts` w us-central1 (pozostałość po
+starych funkcjach). Zapasową bazę `(default)` w us-central1 też usunięto — poza EU zostały tylko zasoby
+globalne (Hosting, IAM, reguły, `_Required`).

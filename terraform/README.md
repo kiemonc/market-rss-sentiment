@@ -101,11 +101,10 @@ projects — it defaults to `<project_id>-frontend`.
   `curl -X POST -H "Authorization: Bearer $(gcloud auth print-identity-token)" <function_url>/scrape`
 - **Timeout**: `timeout_seconds` (default 3600s) bounds how long a single `/scrape` run can
   take — `/scrape` now runs to completion before responding, so it must fit inside this window.
-- **Firestore**: a GCP project has exactly one default database, locked to whichever mode
-  (native vs Datastore) it was first created in. `google_firestore_database.default` assumes
-  none exists yet; if `apply` fails because one already exists in a different mode/location,
-  `terraform import google_firestore_database.default "projects/<project>/databases/(default)"`
-  and adjust `firestore_location` to match instead of trying to create a fresh one.
+- **Firestore**: the app uses a *named* database (`firestore_database_id`, default `europe`),
+  not `(default)`, so an existing `(default)` in another mode/location doesn't get in the way.
+  A database's location is immutable — to move regions, create a new named database and
+  export/import the data (see `docs/operacje.md` § Migracja regionu).
 - **Consumer retries**: `consumer_retry_policy` (default `RETRY_POLICY_RETRY`) only governs
   Firestore write failures — `src/consumer.ts` deliberately does not rethrow on unparseable
   messages (nothing would be gained by retrying those), only on Firestore errors.
