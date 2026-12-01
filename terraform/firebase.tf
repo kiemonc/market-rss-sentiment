@@ -46,6 +46,7 @@ resource "local_file" "frontend_environment" {
         authDomain: '${data.google_firebase_web_app_config.frontend.auth_domain}',
         projectId: '${var.project_id}',
       },
+      firestoreDatabaseId: '${google_firestore_database.main.name}',
       articlesCollection: '${var.firestore_collection}',
       sentimentCollection: '${var.sentiment_collection}',
     };
@@ -62,11 +63,19 @@ resource "google_firebaserules_ruleset" "firestore" {
     }
   }
 
-  depends_on = [google_firestore_database.default]
+  depends_on = [google_firestore_database.main]
 }
 
+# Rules releases are per database: `cloud.firestore` covers `(default)` (the legacy us-central1
+# copy, see firestore.tf), `cloud.firestore/<id>` a named database.
 resource "google_firebaserules_release" "firestore" {
   name         = "cloud.firestore"
+  project      = var.project_id
+  ruleset_name = "projects/${var.project_id}/rulesets/${google_firebaserules_ruleset.firestore.name}"
+}
+
+resource "google_firebaserules_release" "firestore_main" {
+  name         = "cloud.firestore/${google_firestore_database.main.name}"
   project      = var.project_id
   ruleset_name = "projects/${var.project_id}/rulesets/${google_firebaserules_ruleset.firestore.name}"
 }
@@ -130,6 +139,7 @@ resource "null_resource" "frontend_deploy" {
     local_file.firebase_json,
     local_file.firebaserc,
     google_firebaserules_release.firestore,
+    google_firebaserules_release.firestore_main,
     google_firebase_hosting_site.frontend,
   ]
 }

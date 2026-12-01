@@ -11,13 +11,14 @@
 import { Firestore } from '@google-cloud/firestore';
 
 const PROJECT_ID = process.env.GCP_PROJECT_ID || 'cloud-playground-mchmielecki';
+const DATABASE_ID = process.env.FIRESTORE_DATABASE_ID || 'europe';
 const ARTICLES_COLLECTION = process.env.FIRESTORE_COLLECTION || 'articles';
 const SENTIMENT_COLLECTION = process.env.SENTIMENT_COLLECTION || 'sentiment';
 const BATCH_SIZE = 400; // Firestore batched writes cap at 500 operations.
 const FIELDS = ['publishedAt', 'title'] as const;
 
 async function main(): Promise<void> {
-  const firestore = new Firestore({ projectId: PROJECT_ID });
+  const firestore = new Firestore({ projectId: PROJECT_ID, databaseId: DATABASE_ID });
   const snapshot = await firestore.collection(SENTIMENT_COLLECTION).get();
 
   const toUpdate = snapshot.docs.filter((doc) => FIELDS.some((field) => !doc.data()[field]));

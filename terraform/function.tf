@@ -34,7 +34,8 @@ resource "google_cloudfunctions2_function" "scraper" {
       PUBSUB_TOPIC   = google_pubsub_topic.articles.name
       RSS_FEEDS      = jsonencode(var.rss_feeds)
       # Read-only: to skip articles an earlier run already stored (src/known-articles.ts).
-      FIRESTORE_COLLECTION = var.firestore_collection
+      FIRESTORE_COLLECTION  = var.firestore_collection
+      FIRESTORE_DATABASE_ID = google_firestore_database.main.name
     }
   }
 

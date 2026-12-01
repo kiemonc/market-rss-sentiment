@@ -48,7 +48,7 @@ export interface StatsFilters {
 
 @Injectable({ providedIn: 'root' })
 export class ArticleService {
-  private readonly firestore = getFirestore(initializeApp(environment.firebase));
+  private readonly firestore = getFirestore(initializeApp(environment.firebase), environment.firestoreDatabaseId);
   private readonly articlesCollection = collection(this.firestore, environment.articlesCollection);
 
   /**

@@ -7,5 +7,6 @@ export const environment = {
     authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
     projectId: 'YOUR_PROJECT_ID',
   },
+  firestoreDatabaseId: 'europe',
   articlesCollection: 'articles',
 };

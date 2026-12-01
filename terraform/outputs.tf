@@ -45,7 +45,7 @@ output "sentiment_consumer_service_account" {
 
 output "firestore_database" {
   description = "Firestore database name/id backing article storage."
-  value       = google_firestore_database.default.name
+  value       = google_firestore_database.main.name
 }
 
 output "firebase_web_app_id" {

@@ -17,7 +17,10 @@ const COLLECTION = process.env.FIRESTORE_COLLECTION || 'articles';
 let firestore: Firestore | undefined;
 function getFirestore(): Firestore {
   if (!firestore) {
-    firestore = new Firestore({ projectId: process.env.GCP_PROJECT_ID });
+    firestore = new Firestore({
+      projectId: process.env.GCP_PROJECT_ID,
+      databaseId: process.env.FIRESTORE_DATABASE_ID || '(default)',
+    });
   }
   return firestore;
 }

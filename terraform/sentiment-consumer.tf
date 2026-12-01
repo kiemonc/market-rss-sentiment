@@ -27,11 +27,12 @@ resource "google_cloudfunctions2_function" "sentiment_consumer" {
     ingress_settings = "ALLOW_INTERNAL_ONLY"
 
     environment_variables = {
-      NODE_ENV             = "production"
-      GCP_PROJECT_ID       = var.project_id
-      VERTEX_AI_LOCATION   = var.vertex_ai_location
-      VERTEX_AI_MODEL      = var.vertex_ai_model
-      SENTIMENT_COLLECTION = var.sentiment_collection
+      NODE_ENV              = "production"
+      GCP_PROJECT_ID        = var.project_id
+      VERTEX_AI_LOCATION    = var.vertex_ai_location
+      VERTEX_AI_MODEL       = var.vertex_ai_model
+      SENTIMENT_COLLECTION  = var.sentiment_collection
+      FIRESTORE_DATABASE_ID = google_firestore_database.main.name
     }
   }
 
@@ -47,7 +48,7 @@ resource "google_cloudfunctions2_function" "sentiment_consumer" {
 
   depends_on = [
     google_project_service.apis,
-    google_firestore_database.default,
+    google_firestore_database.main,
     google_project_iam_member.sentiment_consumer_datastore_user,
     google_project_iam_member.sentiment_consumer_log_writer,
     google_project_iam_member.sentiment_consumer_eventarc_receiver,

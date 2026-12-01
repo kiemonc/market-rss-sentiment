@@ -107,8 +107,10 @@ describe('FIRESTORE_COLLECTION env var', () => {
   it('is honored for the collection name and passed through to a fresh Firestore client', async () => {
     const previous = process.env.FIRESTORE_COLLECTION;
     const previousProject = process.env.GCP_PROJECT_ID;
+    const previousDatabase = process.env.FIRESTORE_DATABASE_ID;
     process.env.FIRESTORE_COLLECTION = 'custom-articles';
     process.env.GCP_PROJECT_ID = 'custom-project';
+    process.env.FIRESTORE_DATABASE_ID = 'custom-db';
     vi.resetModules();
 
     try {
@@ -125,13 +127,15 @@ describe('FIRESTORE_COLLECTION env var', () => {
       const { handleArticleMessage: freshHandler } = await import('./consumer');
       await freshHandler(eventFor(validArticle));
 
-      expect(freshMockFirestoreCtor).toHaveBeenCalledWith({ projectId: 'custom-project' });
+      expect(freshMockFirestoreCtor).toHaveBeenCalledWith({ projectId: 'custom-project', databaseId: 'custom-db' });
       expect(freshMockCollection).toHaveBeenCalledWith('custom-articles');
     } finally {
       if (previous === undefined) delete process.env.FIRESTORE_COLLECTION;
       else process.env.FIRESTORE_COLLECTION = previous;
       if (previousProject === undefined) delete process.env.GCP_PROJECT_ID;
       else process.env.GCP_PROJECT_ID = previousProject;
+      if (previousDatabase === undefined) delete process.env.FIRESTORE_DATABASE_ID;
+      else process.env.FIRESTORE_DATABASE_ID = previousDatabase;
       vi.resetModules();
     }
   });

@@ -6,7 +6,7 @@ variable "project_id" {
 variable "region" {
   description = "GCP region for the function, Pub/Sub topic and scheduler job."
   type        = string
-  default     = "us-central1"
+  default     = "europe-central2"
 }
 
 variable "function_name" {
@@ -91,9 +91,15 @@ variable "source_dir" {
 }
 
 variable "firestore_location" {
-  description = "Firestore database location (region or multi-region id, e.g. 'us-central1', 'nam5')."
+  description = "Location of the app's Firestore database (region or multi-region id, e.g. 'europe-central2', 'eur3'). Immutable once created."
   type        = string
-  default     = "us-central1"
+  default     = "europe-central2"
+}
+
+variable "firestore_database_id" {
+  description = "ID of the app's (named) Firestore database. 4-63 chars, lowercase letters, digits, hyphens."
+  type        = string
+  default     = "europe"
 }
 
 variable "firestore_collection" {
@@ -189,7 +195,7 @@ variable "sentiment_consumer_retry_policy" {
 variable "vertex_ai_location" {
   description = "Vertex AI region for the sentiment-analysis LLM calls."
   type        = string
-  default     = "us-central1"
+  default     = "europe-central2"
 }
 
 variable "vertex_ai_model" {

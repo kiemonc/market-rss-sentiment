@@ -22,6 +22,7 @@ interface Config {
     location: string;
     model: string;
   };
+  firestoreDatabaseId: string;
   articlesCollection: string;
   sentimentCollection: string;
 }
@@ -57,10 +58,11 @@ const config: Config = {
   pubsubEmulatorHost: process.env.PUBSUB_EMULATOR_HOST || null,
 
   vertexAi: {
-    location: process.env.VERTEX_AI_LOCATION || 'us-central1',
+    location: process.env.VERTEX_AI_LOCATION || 'europe-central2',
     model: process.env.VERTEX_AI_MODEL || 'gemini-2.5-flash-lite',
   },
 
+  firestoreDatabaseId: process.env.FIRESTORE_DATABASE_ID || '(default)',
   articlesCollection: process.env.FIRESTORE_COLLECTION || 'articles',
   sentimentCollection: process.env.SENTIMENT_COLLECTION || 'sentiment',
 };

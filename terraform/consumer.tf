@@ -28,9 +28,10 @@ resource "google_cloudfunctions2_function" "consumer" {
     ingress_settings = "ALLOW_INTERNAL_ONLY"
 
     environment_variables = {
-      NODE_ENV             = "production"
-      GCP_PROJECT_ID       = var.project_id
-      FIRESTORE_COLLECTION = var.firestore_collection
+      NODE_ENV              = "production"
+      GCP_PROJECT_ID        = var.project_id
+      FIRESTORE_COLLECTION  = var.firestore_collection
+      FIRESTORE_DATABASE_ID = google_firestore_database.main.name
     }
   }
 
@@ -44,7 +45,7 @@ resource "google_cloudfunctions2_function" "consumer" {
 
   depends_on = [
     google_project_service.apis,
-    google_firestore_database.default,
+    google_firestore_database.main,
     google_project_iam_member.consumer_datastore_user,
     google_project_iam_member.consumer_log_writer,
     google_project_iam_member.consumer_eventarc_receiver,

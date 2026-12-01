@@ -1,5 +1,5 @@
 project_id = "your-gcp-project-id"
-region     = "us-central1"
+region     = "europe-central2"
 
 pubsub_topic = "market-articles"
 

@@ -1,7 +1,7 @@
 # Infrastruktura (Terraform)
 
 Wszystko poniżej jest w `terraform/*.tf` i wdrożone w projekcie GCP `cloud-playground-mchmielecki`
-(region `us-central1`). Wartości output'ów poniżej to realny stan po ostatnim `apply`
+(region `europe-central2`; do 2026-11-30 `us-central1`). Wartości output'ów poniżej to realny stan po ostatnim `apply`
 (2026-08-24) — jeśli zmienisz `terraform.tfvars`, część z nich się zmieni.
 
 ## Zasoby
@@ -42,7 +42,7 @@ różni je tylko `entry_point`. Zmiana w `src/` wymusza nowy hash zipa → nowy
 
 | Zmienna | Domyślna | Dotyczy |
 |---|---|---|
-| `region` | `us-central1` | obu funkcji, topicu, schedulera |
+| `region` | `europe-central2` | obu funkcji, topicu, schedulera |
 | `function_name` | `market-rss-sentiment` | scraper |
 | `pubsub_topic` | `market-articles` | topic |
 | `rss_feeds` | cointelegraph, decrypt, bitcoinmagazine, cryptoslate, newsbtc | scraper (`RSS_FEEDS` env) |
@@ -51,7 +51,7 @@ różni je tylko `entry_point`. Zmiana w `src/` wymusza nowy hash zipa → nowy
 | `min_instance_count` / `max_instance_count` | `0` / `1` | scraper |
 | `schedule` / `schedule_time_zone` | `*/30 * * * *` / `Etc/UTC` | Cloud Scheduler |
 | `allow_unauthenticated` | `false` | scraper — publiczny dostęp HTTP |
-| `firestore_location` | `us-central1` | Firestore |
+| `firestore_location` | `europe-central2` | Firestore (baza nazwana `firestore_database_id` = `europe`; stara `(default)` w `us-central1` zostaje jako backup, patrz `google_firestore_database.legacy`) |
 | `firestore_collection` | `articles` | konsument (`FIRESTORE_COLLECTION` env) |
 | `consumer_function_name` | `market-rss-sentiment-consumer` | konsument |
 | `consumer_available_memory` / `consumer_available_cpu` | `256Mi` / `1` | konsument |
@@ -63,7 +63,7 @@ różni je tylko `entry_point`. Zmiana w `src/` wymusza nowy hash zipa → nowy
 | `sentiment_consumer_timeout_seconds` | `120` | konsument sentymentu (wywołanie Vertex AI dominuje czas) |
 | `sentiment_consumer_min_instance_count` / `sentiment_consumer_max_instance_count` | `0` / `5` | konsument sentymentu |
 | `sentiment_consumer_retry_policy` | `RETRY_POLICY_RETRY` | trigger Eventarc konsumenta sentymentu |
-| `vertex_ai_location` | `us-central1` | konsument sentymentu (`VERTEX_AI_LOCATION` env) |
+| `vertex_ai_location` | `europe-central2` | konsument sentymentu (`VERTEX_AI_LOCATION` env) |
 | `vertex_ai_model` | `gemini-2.5-flash-lite` | konsument sentymentu (`VERTEX_AI_MODEL` env) — tańszy niż `flash`, wystarczający do ekstrakcji strukturalnej |
 | `sentiment_collection` | `sentiment` | konsument sentymentu (`SENTIMENT_COLLECTION` env) |
 

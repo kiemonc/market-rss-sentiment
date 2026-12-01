@@ -8,7 +8,7 @@ const LOOKUP_CHUNK_SIZE = 100;
 let firestore: Firestore | undefined;
 function getFirestore(config: Config): Firestore {
   if (!firestore) {
-    firestore = new Firestore({ projectId: config.gcp.projectId });
+    firestore = new Firestore({ projectId: config.gcp.projectId, databaseId: config.firestoreDatabaseId });
   }
   return firestore;
 }

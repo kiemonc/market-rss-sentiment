@@ -38,7 +38,7 @@ gcloud pubsub topics publish market-articles --project=cloud-playground-mchmiele
   --message='{"id":"test-001","title":"T","link":"https://example.com","description":"d","content":"c","source":"manual-test","pubDate":"2026-08-24T00:00:00.000Z","fetchedAt":"2026-08-24T00:00:00.000Z"}'
 
 gcloud functions logs read market-rss-sentiment-consumer \
-  --region=us-central1 --project=cloud-playground-mchmielecki --gen2 --limit=20
+  --region=europe-central2 --project=cloud-playground-mchmielecki --gen2 --limit=20
 
 # sprawdzenie że dokument realnie wylądował w Firestore:
 curl -s -H "Authorization: Bearer $(gcloud auth print-access-token)" \
@@ -61,6 +61,11 @@ oraz ścieżka błędu trwałego przy `--message='not valid json'`) był wykonan
 | **Dwa różne poziomy uprawnień w tym samym projekcie** | `terraform apply` działa, ale interaktywny `gcloud` (to samo konto `mikolaj.chmielecki@consdata.com`) dostaje `PERMISSION_DENIED` na `cloudscheduler.jobs.run`, `cloudfunctions.functions.get`, `serviceusage.services.use` | Terraform używa Application Default Credentials — osobnych od tego, co widać w `gcloud auth list`. Faktycznym właścicielem `cloud-playground-mchmielecki` jest konto `chmielecki.mikolaj@gmail.com`. Przełącz: `gcloud config set account chmielecki.mikolaj@gmail.com` |
 | `billing/quota_project` wskazywał na niepowiązany projekt (`cd-devops`) | `gcloud pubsub topics publish` → `PERMISSION_DENIED ... USER_PROJECT_DENIED` dla projektu `cd-devops`, nie tego z `--project` | `gcloud config unset billing/quota_project` (albo `--billing-project=<właściwy-projekt>` per komenda — ale to nie pomoże, jeśli i tak brakuje `serviceusage.services.use` na koncie) |
 | Firestore composite index nie serwuje przeciwnego kierunku sortowania | `FirebaseError: The query requires an index` mimo że pasujący indeks (to samo pole, przeciwny `order`) już istnieje | Firestore composite index NIE jest odwracalny — trzeba osobnego indeksu na `ASCENDING` i osobnego na `DESCENDING` dla każdego pola, jeśli frontend pozwala sortować w obie strony (patrz `terraform/firestore.tf`: `google_firestore_index.articles_source_sort`, `for_each` po obu kierunkach) |
+| `GOOGLE_OAUTH_ACCESS_TOKEN` (z `gcloud auth print-access-token`) wygasa po 1h | długi `apply` (budowa indeksów Firestore) kończy się `401 invalid authentication credentials`, zostaje wisząca blokada stanu | zamiast tokena: `GOOGLE_APPLICATION_CREDENTIALS=~/.config/gcloud/legacy_credentials/<konto>/adc.json` (odświeża się sam); wiszącą blokadę zdjąć `terraform force-unlock <ID>` |
+| API Firebase z poświadczeniami użytkownika | `firebase.googleapis.com API requires a quota project` | `USER_PROJECT_OVERRIDE=true GOOGLE_BILLING_PROJECT=<project_id>` dla Terraforma, `GOOGLE_CLOUD_QUOTA_PROJECT=<project_id>` dla `firebase-tools` |
+| `firebase-tools` zalogowany na inne konto | `Failed to get Firebase project ...` w `null_resource.frontend_deploy` | `firebase login:use <konto>` albo deploy z pustym configiem: `XDG_CONFIG_HOME=$(mktemp -d)` + ADC jak wyżej |
+| Bucket źródeł odtwarzany pod tą samą nazwą (np. zmiana regionu) | `Provider produced inconsistent result ... Root object was present, but now absent` | ponowny `apply` — obiekt tworzy się poprawnie za drugim razem |
+| `-target` przy bloku `moved` | `Moved resource instances excluded by targeting` | dodać `-target` także dla starego adresu |
 
 ## Remote state (GCS)
 
@@ -71,7 +76,7 @@ Stan Terraform leży w `gs://<project_id>-tfstate/terraform/state/default.tfstat
   destroy` nie mógł usunąć bucketa przechowującego własny stan:
   ```bash
   gcloud storage buckets create gs://<project_id>-tfstate \
-    --project=<project_id> --location=us-central1 \
+    --project=<project_id> --location=europe-central2 \
     --uniform-bucket-level-access --public-access-prevention
   gcloud storage buckets update gs://<project_id>-tfstate --versioning
   ```
@@ -112,3 +117,19 @@ z odrzuceniem współbieżnego `/scrape` kodem 429). Pliki testowe leżą obok k
 - Sentiment analysis nad artykułami w Firestore (obecnie tylko archiwizacja)
 - Testy integracyjne na emulatorach (Pub/Sub + Firestore) — świadomie pominięte na razie,
   obecne testy jednostkowe wystarczają na tym etapie
+
+## Migracja regionu (us-central1 → europe-central2, 2026-11-30)
+
+Lokalizacji bazy Firestore nie da się zmienić, więc aplikacja przeszła na nową **nazwaną** bazę
+`europe` (`var.firestore_database_id`), a stara `(default)` w `us-central1` została jako backup
+(`google_firestore_database.legacy`, nic do niej już nie pisze). Kolejność kroków:
+
+1. `terraform apply -target=google_firestore_database.main -target=google_firestore_index.articles_source_sort`
+2. Pauza starego schedulera (`gcloud scheduler jobs pause ... --location=us-central1`), żeby zamrozić zapisy.
+3. `gcloud firestore export gs://<bucket>/migration --database='(default)'`, potem
+   `gcloud firestore import gs://<bucket>/migration/<prefix> --database=europe`.
+4. Pełny `terraform apply` — funkcje, topic, scheduler i bucket źródeł są tworzone od nowa w EU,
+   frontend dostaje `firestoreDatabaseId` w wygenerowanym `environment.ts`.
+5. Po weryfikacji: usunąć blok `legacy` z `firestore.tf` i bazę `(default)` przez gcloud.
+
+Skrypty w `src/scripts/` domyślnie celują w bazę `europe` (`FIRESTORE_DATABASE_ID`).

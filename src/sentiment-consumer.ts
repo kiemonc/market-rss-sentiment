@@ -17,7 +17,7 @@ interface MessagePublishedData {
 let firestore: Firestore | undefined;
 function getFirestore(): Firestore {
   if (!firestore) {
-    firestore = new Firestore({ projectId: config.gcp.projectId });
+    firestore = new Firestore({ projectId: config.gcp.projectId, databaseId: config.firestoreDatabaseId });
   }
   return firestore;
 }
